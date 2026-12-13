@@ -253,7 +253,7 @@ Rentalist/
 │   │   └── tests/
 │   ├── Procfile                # web: gunicorn rentalist.wsgi
 │   ├── requirements.txt
-│   └── runtime.txt
+│   └── .python-version
 ├── frontend/
 │   ├── src/
 │   │   ├── api/                # axios + JWT インターセプタ
