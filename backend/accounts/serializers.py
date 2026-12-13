@@ -36,13 +36,15 @@ class TokenRefreshWithUserSerializer(TokenRefreshSerializer):
     """
 
     def validate(self, attrs):
-        data = super().validate(attrs)
+        # simplejwt 5.5 の validate は削除済みユーザーで DoesNotExist を投げて 500 になるため、
+        # ユーザーの確認を先に済ませる
         user_id = self.token_class(attrs["refresh"]).get(jwt_settings.USER_ID_CLAIM)
         user = User.objects.filter(
             **{jwt_settings.USER_ID_FIELD: user_id}, is_active=True
         ).first()
         if user is None:
             raise AuthenticationFailed("ユーザーが見つからないか無効です。", code="user_inactive")
+        data = super().validate(attrs)
         data["user"] = UserSerializer(user).data
         return data
 
