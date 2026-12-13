@@ -29,7 +29,6 @@ cp .env.example .env            # 必要に応じて編集（RAKUTEN_APP_ID 等�
 ```
 
 - `RAKUTEN_APP_ID` 未設定でも、楽天連携はモックデータで動作する。
-- アップロード画像は `USE_R2=False` の間はローカル `media/` に保存される。
 - テスト: `./venv/bin/python -m pytest`
 
 ### フロントエンド
@@ -52,8 +51,7 @@ npm run build                   # 本番ビルド → dist/
 ## デプロイ
 
 - **バックエンド (Heroku)**: Postgres アドオン、環境変数（`SECRET_KEY` / `DEBUG=False` /
-  `RAKUTEN_APP_ID` / `CORS_ALLOWED_ORIGINS` / R2 関連 / `DATABASE_URL`）を設定。
+  `RAKUTEN_APP_ID` / `CORS_ALLOWED_ORIGINS` / `DATABASE_URL`）を設定。
   `Procfile` の `release` フェーズで自動マイグレーション。
 - **フロントエンド (Cloudflare Pages)**: ビルドコマンド `npm run build`、出力 `dist/`。
   `public/_redirects` で SPA ルーティングに対応。`VITE_API_BASE_URL` に Heroku の URL を設定。
-- **画像 (Cloudflare R2)**: バケットを作成し `USE_R2=True` と R2 認証情報を設定。

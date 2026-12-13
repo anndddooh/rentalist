@@ -1,10 +1,10 @@
 # Rentalist デプロイ手順
 
 バックエンドを **VPS (DigitalOcean) + Dokku**、フロントエンドを Cloudflare Pages、
-画像を Cloudflare R2、DB を Neon に公開する。
+DB を Neon に公開する（DB バックアップの退避先は Cloudflare R2）。
 構成は `backend/`（Django）と `frontend/`（React）のモノレポ。
 
-順番は **1 → 2 → 3 →（4）→ 5 → 6**。4（R2）は画像アップロード機能を使う場合のみ必要で、後回しでもよい。
+順番は **1 → 2 → 3 → 5 → 6 → 7**（4 は廃止して欠番）。
 
 ---
 
@@ -95,8 +95,7 @@ dokku config:set rentalist-api \
   RAKUTEN_APP_ID="（手順1のapplicationId）" \
   RAKUTEN_ACCESS_KEY="（手順1のaccessKey）" \
   DATABASE_URL="（Neon のpostgresql://...?sslmode=require）" \
-  CORS_ALLOWED_ORIGINS="https://（手順5のPagesのURL）" \
-  USE_R2=False
+  CORS_ALLOWED_ORIGINS="https://（手順5のPagesのURL）"
 ```
 
 ### 2-5. ローカルから push（手元の作業）
@@ -137,25 +136,10 @@ Neon は Heroku から切り出し済の前提。Neon ダッシュボードの c
 
 ---
 
-## 4.（任意）画像ストレージ Cloudflare R2
+## 4.（欠番）画像ストレージ
 
-「表紙の画像アップロード」機能を本番で使う場合のみ必要。
-楽天取得・URL指定の表紙は R2 なしでも動く（VPS のファイルシステムは
-デプロイで消える可能性があり、永続化が必要なファイル保存だけ R2 が要る）。
-
-1. Cloudflare ダッシュボード → R2 → バケット作成（例: `rentalist-media`）
-2. R2 API トークンを発行 → アクセスキーID / シークレットキーを控える
-3. バケットを公開（Public Development URL を有効化）し、公開URLを控える
-4. Dokku に設定:
-```bash
-dokku config:set rentalist-api \
-  USE_R2=True \
-  R2_ACCESS_KEY_ID=... \
-  R2_SECRET_ACCESS_KEY=... \
-  R2_BUCKET_NAME=rentalist-media \
-  R2_ENDPOINT_URL=https://（アカウントID）.r2.cloudflarestorage.com \
-  R2_PUBLIC_URL=https://（公開URL）
-```
+表紙の画像アップロード機能は 2026-12-14 に廃止した。表紙は楽天からの取得か画像URLの
+指定だけなので、画像用のストレージは不要（`USE_R2` と画像用の `R2_*` は使わない）。
 
 ---
 
@@ -196,22 +180,18 @@ Cloudflare R2 に退避する。データが小さいので `pg_dump` ではな�
 `dumpdata`（JSON + gzip、追加バイナリ不要）を使う。
 
 ### 7-1. バックアップ用 R2 バケットの用意
-画像用バケットとは**分ける**（誤削除・取り違え防止）。手順4と同じ要領で
-`rentalist-backups` などのバケットを作成する。**公開は不要**（非公開のまま）。
-認証情報は画像用と同じトークンを使い回してよい（その場合 `BACKUP_R2_*` は
-省略でき、`R2_*` に自動フォールバックする）。
+Cloudflare ダッシュボード → R2 で `rentalist-backups` などのバケットを作成する。
+**公開は不要**（非公開のまま）。続けて R2 API トークンを発行し、アクセスキーID /
+シークレットキーを控える。
 
 ```bash
 dokku config:set rentalist-api \
-  BACKUP_R2_BUCKET_NAME=rentalist-backups
-  # 画像用と別のトークンにする場合のみ以下も設定:
-  # BACKUP_R2_ACCESS_KEY_ID=... BACKUP_R2_SECRET_ACCESS_KEY=... \
-  # BACKUP_R2_ENDPOINT_URL=https://（アカウントID）.r2.cloudflarestorage.com
+  BACKUP_R2_BUCKET_NAME=rentalist-backups \
+  BACKUP_R2_ACCESS_KEY_ID=... \
+  BACKUP_R2_SECRET_ACCESS_KEY=... \
+  BACKUP_R2_ENDPOINT_URL=https://（アカウントID）.r2.cloudflarestorage.com
   # 保持世代を変える場合（既定30）: BACKUP_RETENTION=30
 ```
-
-USE_R2=False（画像はローカル運用）のままでも、上記のバックアップ用認証情報さえ
-あれば DB バックアップは動く。
 
 ### 7-2. 手動実行で動作確認
 ```bash
@@ -286,8 +266,7 @@ ssh dokku@167.172.65.18 ps:set rentalist-api-staging procfile-path backend/Procf
 ssh dokku@167.172.65.18 config:set rentalist-api-staging \
   APP_BASE=backend DEBUG=False SECRET_KEY=（新規生成） \
   ALLOWED_HOSTS=rentalist-api-staging.167.172.65.18.nip.io \
-  RAKUTEN_APP_ID=（本番から複製） RAKUTEN_ACCESS_KEY=（本番から複製) \
-  USE_R2=False
+  RAKUTEN_APP_ID=（本番から複製） RAKUTEN_ACCESS_KEY=（本番から複製)
 git remote add dokku-staging dokku@167.172.65.18:rentalist-api-staging
 git push dokku-staging <検証ブランチ>:main   # ← 検証ブランチをそのままデプロイできる
 ssh dokku@167.172.65.18 letsencrypt:enable rentalist-api-staging
@@ -350,9 +329,8 @@ staging API を向いた Web 画面。本番の Workers Builds（自動）とは
 | `DATABASE_URL` | Neon の connection string |
 | `CORS_ALLOWED_ORIGINS` | Pages の URL |
 | `APP_BASE` | `backend` |
-| `USE_R2` ほか R2 系 | R2 を使う場合のみ |
-| `BACKUP_R2_BUCKET_NAME` | DB バックアップ退避先バケット（手順7。画像用と分ける） |
-| `BACKUP_R2_*` / `BACKUP_RETENTION` | バックアップ用の認証・保持世代（手順7。未設定の認証は `R2_*` を流用） |
+| `BACKUP_R2_BUCKET_NAME` | DB バックアップ退避先バケット（手順7） |
+| `BACKUP_R2_*` / `BACKUP_RETENTION` | バックアップ用の認証・保持世代（手順7） |
 
 ### Cloudflare Pages（フロントエンド）
 | 変数 | 値 |
