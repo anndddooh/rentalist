@@ -9,7 +9,7 @@
 
 - **URL・認証（2026-12-12 棚卸し）**: Web 本番 `https://rentalist.annndddddooooooo.workers.dev` / staging `https://rentalist-staging.annndddddooooooo.workers.dev`。ログインはユーザー名＋パスワード、登録は招待リンクのみ。API は JWT（読み取り専用キーは無い）。
 - **依存更新・Dependabot（2026-12-13）**: 12/13 に Django 5.2.20 / DRF 3.18.2 / Pillow 13 ほかを本番反映済み（アラート 236 → 6、残りは mobile の decode-uri-component・glob・css-what で据え置き）。更新版は「全アラート解消版」を照合して選ぶ（5.2.17 は不足だった）。Dependabot は main 基準なので develop マージでは閉じない。**PR #20（expo-router for SDK 58）はマージ禁止**、SDK 58 移行時に対応。残アラート 6 件は SDK 57 では直せない（css-what は react-native-svg が修正版未対応で実影響なし、glob は jest 内部のみ）。PR #15〜#17 は閉じ済み。
-- **本番の表紙画像アップロードは動かない（`USE_R2=False`）**: 画像は配信されずデプロイで消える。手動の表紙は「画像URL」で設定する。Web/iOS から項目を外すか R2 を設定するかは未決。staging の「アップロード正常」は受付成功のみで表示は未確認。
+- **表紙の画像アップロードは廃止（2026-12-14）**: 手動の表紙は「画像URL」だけ。Web/iOS の項目・API・`USE_R2`・django-storages を削除した。API は `image_file` を受け取ると 400 を返す（無視すると、配布済みの旧 iOS からの送信で `image_url` が空になり既存の表紙が消えるため）。DB の `image_file` 列と `source=upload` は既存データと過去バックアップの復元用に残してあるので、Pillow も必要。R2 は DB バックアップ（`BACKUP_R2_*`）だけで使う。
 
 - **貸出状況（貸出あり/なし/未確認）の切替は必ず共通キューを通す（2026-10-31）**: Web `frontend/src/lib/availabilitySync.js` / iOS `mobile/src/lib/availabilitySync.ts`。楽観的更新（iOS は一覧・詳細など全キャッシュを書き換え）＋ショップ単位の直列送信（通信中の押下は最終状態のみ）＋失敗時ロールバック。`setAvailability` を画面から直接呼ぶと、連打で到着順が入れ替わり画面遷移後に古い値へ戻る。同期処理化は応答待ちが残るため不採用。
 - **本番 API の Dokku デプロイ（`git push dokku main`）は Claude からは権限拒否される**: ユーザーが手元で実行する。本番に何が出ているかは `ssh dokku@167.172.65.18 config:get rentalist-api GIT_REV` で確認できる（2026-11-12 時点で main の 420fb2b、10/31 のクエリ削減も反映済み）。

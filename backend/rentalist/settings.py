@@ -39,7 +39,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "corsheaders",
-    "storages",
     "accounts",
     "catalog",
 ]
@@ -115,29 +114,12 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
-# 画像アップロード先: USE_R2=True なら Cloudflare R2、それ以外はローカル
-USE_R2 = env_bool("USE_R2", False)
-if USE_R2:
-    STORAGES["default"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
-        "OPTIONS": {
-            "access_key": os.environ.get("R2_ACCESS_KEY_ID"),
-            "secret_key": os.environ.get("R2_SECRET_ACCESS_KEY"),
-            "bucket_name": os.environ.get("R2_BUCKET_NAME"),
-            "endpoint_url": os.environ.get("R2_ENDPOINT_URL"),
-            "custom_domain": os.environ.get("R2_PUBLIC_URL", "").replace("https://", "") or None,
-            "default_acl": None,
-            "querystring_auth": False,
-            "region_name": "auto",
-        },
-    }
-
+# 画像アップロードは廃止済み。過去のアップロード画像の URL 解決のためだけに残す。
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # DB バックアップ（backup_db 管理コマンド）の保存先 R2。
-# 認証情報は専用に設定でき、未設定なら画像用 R2_* にフォールバックする。
-# バケットだけは事故防止のため画像用と分けることを推奨（BACKUP_R2_BUCKET_NAME）。
+# 認証情報は専用に設定でき、未設定なら R2_* にフォールバックする。
 BACKUP_R2_ACCESS_KEY_ID = os.environ.get("BACKUP_R2_ACCESS_KEY_ID") or os.environ.get("R2_ACCESS_KEY_ID")
 BACKUP_R2_SECRET_ACCESS_KEY = os.environ.get("BACKUP_R2_SECRET_ACCESS_KEY") or os.environ.get("R2_SECRET_ACCESS_KEY")
 BACKUP_R2_ENDPOINT_URL = os.environ.get("BACKUP_R2_ENDPOINT_URL") or os.environ.get("R2_ENDPOINT_URL")

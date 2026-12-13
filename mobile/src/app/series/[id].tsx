@@ -4,7 +4,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import * as ImagePicker from "expo-image-picker";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -24,7 +23,6 @@ import {
   getCover,
   setCover,
   updateSeries,
-  type UploadFile,
 } from "@/api/series";
 import type { Series, SeriesStatus } from "@/api/types";
 import CoverImage from "@/components/CoverImage";
@@ -104,7 +102,6 @@ function SeriesDetailLoaded({ series }: { series: Series }) {
   // 表紙設定
   const [coverVolume, setCoverVolume] = useState(() => String(displayVolume));
   const [coverInputUrl, setCoverInputUrl] = useState("");
-  const [coverFile, setCoverFile] = useState<UploadFile | null>(null);
 
   // 一括履歴追加
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -164,12 +161,10 @@ function SeriesDetailLoaded({ series }: { series: Series }) {
       setCover(id, {
         volumeNumber: Number(coverVolume),
         imageUrl: coverInputUrl || undefined,
-        imageFile: coverFile ?? undefined,
       }),
     onSuccess: () => {
       setError("");
       setCoverInputUrl("");
-      setCoverFile(null);
       Toast.show({ type: "success", text1: "表紙を設定しました。" });
       queryClient.invalidateQueries({ queryKey: ["cover", id] });
       queryClient.invalidateQueries({ queryKey: ["series"] });
@@ -214,20 +209,6 @@ function SeriesDetailLoaded({ series }: { series: Series }) {
       return;
     }
     bulkMutation.mutate(n);
-  }
-
-  async function pickCoverImage() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.9,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setCoverFile({
-      uri: asset.uri,
-      name: asset.fileName ?? "cover.jpg",
-      type: asset.mimeType ?? "image/jpeg",
-    });
   }
 
   function openStatusPicker() {
@@ -400,27 +381,17 @@ function SeriesDetailLoaded({ series }: { series: Series }) {
               autoCorrect={false}
             />
           </Labeled>
-          <Labeled label="または画像をアップロード">
-            <Pressable
-              onPress={pickCoverImage}
-              className="self-start rounded bg-inset px-3 py-2"
-            >
-              <Text className="text-sm font-semibold text-ink-muted">
-                {coverFile ? `選択済み: ${coverFile.name}` : "写真から選ぶ"}
-              </Text>
-            </Pressable>
-          </Labeled>
           <Pressable
             onPress={() => coverMutation.mutate()}
             disabled={
               coverMutation.isPending ||
               !coverVolume ||
-              (!coverInputUrl && !coverFile)
+              !coverInputUrl.trim()
             }
             className={`w-full items-center rounded bg-ink-muted py-2.5 ${
               coverMutation.isPending ||
               !coverVolume ||
-              (!coverInputUrl && !coverFile)
+              !coverInputUrl.trim()
                 ? "opacity-50"
                 : ""
             }`}

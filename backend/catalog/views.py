@@ -104,23 +104,23 @@ class SeriesViewSet(viewsets.ModelViewSet):
             )
             return Response(VolumeCoverSerializer(cover).data)
 
-        # PUT: 手動URL設定 または 画像アップロード
+        # PUT: 手動URL設定。画像アップロードは廃止済み。配布済みの旧 iOS アプリは
+        # まだファイルを送ってくるので、無視せずエラーにする（無視すると image_url が
+        # 空のまま保存され、既存の表紙が消える）。
+        if "image_file" in request.data:
+            return Response(
+                {"detail": "画像のアップロードは廃止しました。画像URLで設定してください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         volume = int(request.data.get("volume_number") or series.next_volume)
-        image_file = request.FILES.get("image_file")
-        if image_file:
-            defaults = {
-                "image_file": image_file,
-                "image_url": "",
-                "source": VolumeCover.SOURCE_UPLOAD,
-            }
-        else:
-            defaults = {
+        cover, _ = VolumeCover.objects.update_or_create(
+            series=series,
+            volume_number=volume,
+            defaults={
                 "image_url": request.data.get("image_url", ""),
                 "image_file": None,
                 "source": VolumeCover.SOURCE_MANUAL,
-            }
-        cover, _ = VolumeCover.objects.update_or_create(
-            series=series, volume_number=volume, defaults=defaults
+            },
         )
         return Response(VolumeCoverSerializer(cover).data)
 

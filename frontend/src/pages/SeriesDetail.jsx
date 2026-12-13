@@ -54,10 +54,7 @@ export default function SeriesDetail() {
   // 表紙設定
   const [coverVolume, setCoverVolume] = useState(1);
   const [coverInputUrl, setCoverInputUrl] = useState("");
-  const [coverFile, setCoverFile] = useState(null);
   const [coverBusy, setCoverBusy] = useState(false);
-  // ファイル選択後に input をリセットするための key
-  const [coverFileKey, setCoverFileKey] = useState(0);
 
   // 削除確認
   const [deleteConfirm, setDeleteConfirm] = useState("");
@@ -149,11 +146,8 @@ export default function SeriesDetail() {
       await setCover(id, {
         volumeNumber: Number(coverVolume),
         imageUrl: coverInputUrl,
-        imageFile: coverFile,
       });
       setCoverInputUrl("");
-      setCoverFile(null);
-      setCoverFileKey((k) => k + 1);
       toast.success("表紙を設定しました。");
       const displayVol = series.status === "completed" ? 1 : series.next_volume;
       const c = await getCover(id, displayVol);
@@ -367,20 +361,9 @@ export default function SeriesDetail() {
             onChange={(e) => setCoverInputUrl(e.target.value)}
           />
         </Field>
-        <Field label="または画像をアップロード">
-          <input
-            key={coverFileKey}
-            type="file"
-            accept="image/*"
-            className="text-xs text-ink-muted"
-            onChange={(e) => setCoverFile(e.target.files[0] || null)}
-          />
-        </Field>
         <button
           onClick={handleCoverSave}
-          disabled={
-            coverBusy || !coverVolume || (!coverInputUrl.trim() && !coverFile)
-          }
+          disabled={coverBusy || !coverVolume || !coverInputUrl.trim()}
           className="w-full rounded-full bg-ink-muted py-2.5 text-sm font-bold text-white disabled:opacity-50"
         >
           {coverBusy ? "設定中…" : "表紙を設定"}
