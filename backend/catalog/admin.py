@@ -22,6 +22,7 @@ class SeriesAdmin(admin.ModelAdmin):
 class VolumeCoverAdmin(admin.ModelAdmin):
     list_display = ("series", "volume_number", "source", "fetched_at")
     list_filter = ("source",)
+    readonly_fields = ("image_file",)  # アップロードは廃止済み（既存値の確認のみ）
 
 
 @admin.register(CartItem)

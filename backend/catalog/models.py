@@ -93,7 +93,11 @@ class Series(models.Model):
 
 
 class VolumeCover(models.Model):
-    """巻ごとの表紙画像（楽天キャッシュ・手動URL・アップロードを統合）。"""
+    """巻ごとの表紙画像（楽天キャッシュ・手動URLを統合）。
+
+    画像アップロードは廃止済みで、新しく保存されることはない。image_file と
+    SOURCE_UPLOAD は既存データと過去の DB バックアップの復元のために残している。
+    """
 
     SOURCE_RAKUTEN = "rakuten"
     SOURCE_MANUAL = "manual"
@@ -123,7 +127,7 @@ class VolumeCover(models.Model):
 
     @property
     def resolved_url(self):
-        """表示に使う URL。アップロード画像があればそれを優先。"""
+        """表示に使う URL。過去のアップロード画像があればそれを優先。"""
         if self.image_file:
             return self.image_file.url
         return self.image_url
