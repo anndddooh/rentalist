@@ -73,33 +73,13 @@ export async function getCover(
   return data;
 }
 
-/** RN の FormData 用ファイル参照（expo-image-picker の asset から作る） */
-export interface UploadFile {
-  uri: string;
-  name: string;
-  type: string;
-}
-
 export async function setCover(
   seriesId: number,
   {
     volumeNumber,
     imageUrl,
-    imageFile,
-  }: { volumeNumber: number; imageUrl?: string; imageFile?: UploadFile }
+  }: { volumeNumber: number; imageUrl?: string }
 ): Promise<VolumeCover> {
-  if (imageFile) {
-    const form = new FormData();
-    form.append("volume_number", String(volumeNumber));
-    // RN の FormData は {uri, name, type} を受ける。Content-Type ヘッダは
-    // 手動設定しない（boundary が欠落して 400 になるため）。
-    form.append("image_file", imageFile as unknown as Blob);
-    const { data } = await api.put<VolumeCover>(
-      `/series/${seriesId}/cover/`,
-      form
-    );
-    return data;
-  }
   const { data } = await api.put<VolumeCover>(`/series/${seriesId}/cover/`, {
     volume_number: volumeNumber,
     image_url: imageUrl,
