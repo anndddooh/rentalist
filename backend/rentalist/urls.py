@@ -10,5 +10,5 @@ urlpatterns = [
     path("api/", include("catalog.urls")),
 ]
 
-if not settings.USE_R2:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# 開発時（DEBUG=True）のみ有効
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

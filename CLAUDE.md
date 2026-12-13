@@ -5,7 +5,11 @@
 詳細な知識は knowledge wiki の `wiki/projects/rentalist.md` に累積している。
 
 <!-- BEGIN claude-knowledge (distill 自動管理 / この外側は温存) -->
-## 既知の決定・ハマり所（自動蒸留 / 2026-11-12 更新）
+## 既知の決定・ハマり所（自動蒸留 / 2026-12-13 更新）
+
+- **URL・認証（2026-12-12 棚卸し）**: Web 本番 `https://rentalist.annndddddooooooo.workers.dev` / staging `https://rentalist-staging.annndddddooooooo.workers.dev`。ログインはユーザー名＋パスワード、登録は招待リンクのみ。API は JWT（読み取り専用キーは無い）。
+- **依存更新・Dependabot（2026-12-13）**: 12/13 に Django 5.2.20 / DRF 3.18.2 / Pillow 13 ほかを本番反映済み（アラート 236 → 6、残りは mobile の decode-uri-component・glob・css-what で据え置き）。更新版は「全アラート解消版」を照合して選ぶ（5.2.17 は不足だった）。Dependabot は main 基準なので develop マージでは閉じない。**PR #20（expo-router for SDK 58）はマージ禁止**、SDK 58 移行時に対応。残アラート 6 件は SDK 57 では直せない（css-what は react-native-svg が修正版未対応で実影響なし、glob は jest 内部のみ）。PR #15〜#17 は閉じ済み。
+- **表紙の画像アップロードは廃止（2026-12-14）**: 手動の表紙は「画像URL」だけ。Web/iOS の項目・API・`USE_R2`・django-storages を削除した。API は `image_file` を受け取ると 400 を返す（無視すると、配布済みの旧 iOS からの送信で `image_url` が空になり既存の表紙が消えるため）。DB の `image_file` 列と `source=upload` は既存データと過去バックアップの復元用に残してあるので、Pillow も必要。R2 は DB バックアップ（`BACKUP_R2_*`）だけで使う。
 
 - **貸出状況（貸出あり/なし/未確認）の切替は必ず共通キューを通す（2026-10-31）**: Web `frontend/src/lib/availabilitySync.js` / iOS `mobile/src/lib/availabilitySync.ts`。楽観的更新（iOS は一覧・詳細など全キャッシュを書き換え）＋ショップ単位の直列送信（通信中の押下は最終状態のみ）＋失敗時ロールバック。`setAvailability` を画面から直接呼ぶと、連打で到着順が入れ替わり画面遷移後に古い値へ戻る。同期処理化は応答待ちが残るため不採用。
 - **本番 API の Dokku デプロイ（`git push dokku main`）は Claude からは権限拒否される**: ユーザーが手元で実行する。本番に何が出ているかは `ssh dokku@167.172.65.18 config:get rentalist-api GIT_REV` で確認できる（2026-11-12 時点で main の 420fb2b、10/31 のクエリ削減も反映済み）。
@@ -30,7 +34,7 @@
 
 - **Dokku の release（migrate 自動実行）には `ps:set <app> procfile-path backend/Procfile` が必要（2026-11-15 判明）**: Dokku はリポジトリ直下の `Procfile` を探すが、Procfile は `backend/` にあるため、未設定だとデプロイ時に migrate が走らない（Web は buildpack が backend/ を直下にコピーするので動いてしまい気付きにくい）。staging は設定済み。デプロイ出力に「Executing release task from Procfile」が出れば有効。
 - **デプロイは Dokku（DigitalOcean VPS 167.172.65.18, Singapore）**: `git push dokku main` で buildpack 自動デプロイ。**`dokku config:set` で env を変えた後は `dokku ps:rebuild <app>` が必要**（buildpack が env をビルド時に焼き込むため、config:set だけでは反映されない）。ステージングは `rentalist-api-staging.167.172.65.18.nip.io` + Neon staging ブランチ。
-- **VPS の OS・セキュリティ更新（2026-11-21 整備）**: Ubuntu 24.04（noble）・タイムゾーン UTC。前段の nginx は apt の Ubuntu パッケージ（`nginx -v` は 1.24.0 のまま、修正は `1.24.0-2ubuntu7.xx` に backport されるので **CVE の該当可否は `apt changelog nginx` で判断**する）。unattended-upgrades が毎日 UTC 06〜07 時に security 更新を自動適用し、再起動が要る更新のときだけ **UTC 17:00（JST 2:00）に自動再起動**（`/etc/apt/apt.conf.d/52unattended-reboot`、消せば無効）。17:00 はバックアップ cron（UTC 18:15〜）・cardfolio の Dokku cron（20:00 / 22:40 / 23:00 / 3:40 / 9:40）と重ならない時刻として選んだので、VPS に cron を足すときはこの枠を避ける。再起動後は全アプリが自動復帰する（起動直後 1〜2 分は 502）。`noble-updates` のカーネル・systemd は `apt upgrade` で保留になるので、手動メンテ時は `dist-upgrade` → reboot。root 作業はユーザーが手元で行う。
+- **VPS の OS・セキュリティ更新（2026-11-21 整備）**: Ubuntu 24.04（noble）・タイムゾーン UTC。前段の nginx は apt の Ubuntu パッケージ（`nginx -v` は 1.24.0 のまま、修正は `1.24.0-2ubuntu7.xx` に backport されるので **CVE の該当可否は `apt changelog nginx` で判断**する）。unattended-upgrades が毎日 UTC 06〜07 時に security 更新を自動適用し、再起動が要る更新のときだけ **UTC 17:00（JST 2:00）に自動再起動**（`/etc/apt/apt.conf.d/52unattended-reboot`、消せば無効）。17:00 はバックアップ cron（UTC 18:15〜）・cardfolio の Dokku cron（20:00 / 22:40 / 23:00 / 3:40 / 9:40）と重ならない時刻として選んだので、VPS に cron を足すときはこの枠を避ける。再起動後は全アプリが自動復帰する（起動直後 1〜2 分は 502）。`noble-updates` のカーネル・systemd は `apt upgrade` で保留になるので、手動メンテ時は `dist-upgrade` → reboot。root 作業はユーザーが手元で行う（Claude からの root SSH は権限拒否）。初回の自動再起動の動作確認は `uname -r; last -x reboot | head -3` で行える。
 - **DigitalOcean のセキュリティアラートメール**は全顧客向けの一斉通知。VPS の全 Dokku アプリ（rentalist / income-and-expense / cardfolio と各 staging）は Python なので PHP・Java 系は対象外で、関係するのは nginx・OS 側（2026-11-21 の NGINX HTTP/2 RCE は 7.20 で修正済みだった）。
 - **Neon DB**: Django 本番は Pooled URL（`-pooler`）で可。ただし **`pg_restore` は Direct URL（`-pooler` なし）必須**（pgbouncer transaction mode は startup parameters 不可）。
 - **楽天 API の3つの罠**: ① UUID 形式 applicationId は **accessKey + VPS の IP 登録が必須セット**（外すと `accessKey must be present`）。② `seriesName` はレーベル名（「ジャンプコミックス」等）が入るためシリーズ判定に使わない。③ エラーログに API キーが漏れるので `logger.warning("%s", exc)` 禁止 → `_log_api_failure()` ヘルパーを使う。スロットリングは 0.2s（`threading.Lock`）。

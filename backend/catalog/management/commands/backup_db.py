@@ -8,7 +8,7 @@ Neon の無料プランは Point-in-Time Restore のウィンドウが短い（�
 復旧は migrate 済みの空 DB に対して loaddata するだけ（手順は DEPLOY.md 参照）。
 
 設定（settings 経由・環境変数）:
-  BACKUP_R2_BUCKET_NAME       保存先バケット（必須。画像用と分けることを推奨）
+  BACKUP_R2_BUCKET_NAME       保存先バケット（必須）
   BACKUP_R2_ACCESS_KEY_ID     未設定なら R2_ACCESS_KEY_ID にフォールバック
   BACKUP_R2_SECRET_ACCESS_KEY 同上（R2_SECRET_ACCESS_KEY）
   BACKUP_R2_ENDPOINT_URL      同上（R2_ENDPOINT_URL）

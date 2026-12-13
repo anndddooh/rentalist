@@ -39,14 +39,7 @@ export async function getCover(seriesId, volume) {
   return data;
 }
 
-export async function setCover(seriesId, { volumeNumber, imageUrl, imageFile }) {
-  if (imageFile) {
-    const form = new FormData();
-    form.append("volume_number", volumeNumber);
-    form.append("image_file", imageFile);
-    const { data } = await api.put(`/series/${seriesId}/cover/`, form);
-    return data;
-  }
+export async function setCover(seriesId, { volumeNumber, imageUrl }) {
   const { data } = await api.put(`/series/${seriesId}/cover/`, {
     volume_number: volumeNumber,
     image_url: imageUrl,

@@ -14,7 +14,7 @@
 | バックエンドデプロイ | Heroku |
 | フロントエンドデプロイ | Cloudflare Pages |
 | DB | Heroku Postgres |
-| 画像ストレージ | Cloudflare R2（S3互換、`django-storages` 経由） |
+| 画像ストレージ | なし（表紙は外部URLのみ。アップロードは 2026-12-14 に廃止） |
 | 書籍検索/表紙API | 楽天ブックス書籍検索API |
 | 認証 | JWT (`djangorestframework-simplejwt`) |
 
@@ -66,8 +66,8 @@ class Series(models.Model):
 class VolumeCover(models.Model):                       # 巻ごとの表紙（楽天キャッシュ＋手動データ統合）
     series        = ForeignKey(Series)
     volume_number = PositiveIntegerField()
-    image_url     = URLField(blank=True)               # 楽天CDN / 手動URL / R2アップロード後URL
-    source        = CharField(choices=['rakuten', 'manual', 'upload'])
+    image_url     = URLField(blank=True)               # 楽天CDN / 手動URL
+    source        = CharField(choices=['rakuten', 'manual', 'upload'])  # upload は廃止（既存データ用）
     fetched_at    = DateTimeField(auto_now=True)
     class Meta:
         unique_together = ('series', 'volume_number')
@@ -150,7 +150,7 @@ next_volume = series.current_volume + (該当シリーズのカート内アイ�
    - `magazine_label`（掲載誌・レーベル）は楽天非対応 → 常に空。後から手入力
 3. 楽天にヒットしない場合「見つからない」リンク → 手動入力フォームへ
    - 手動入力: タイトル・著者・作者ふりがな・出版社・掲載誌/レーベル・総巻数（任意）・お気に入り度
-   - 表紙画像URLの手動設定 / R2への画像アップロードも最初から可能
+   - 表紙画像URLの手動設定も最初から可能
 4. 表紙が無い巻はグレーの「表紙なし」プレースホルダを表示
 
 ### ショップ別貸出状況（追加グリル）
@@ -172,8 +172,8 @@ next_volume = series.current_volume + (該当シリーズのカート内アイ�
 ## 5. 表紙画像（Q13=A）
 
 - 「次の巻」表示時に `VolumeCover` を参照 → 無ければ楽天APIで `"<タイトル> <N>巻"` 検索 → 取得できれば `source=rakuten` で保存（遅延取得・キャッシュ）
-- 手動URL設定・アップロードは同テーブルに `source=manual/upload` で上書き
-- アップロード画像は Cloudflare R2 に保存（`django-storages` S3バックエンドを R2 エンドポイントへ）
+- 手動URL設定は同テーブルに `source=manual` で上書き
+- 画像アップロードは 2026-12-14 に廃止。`PUT /cover/` に `image_file` が来たら 400 を返す
 
 ---
 
@@ -217,7 +217,7 @@ DELETE /api/series/{id}/                # CASCADE
 GET    /api/series/search/?q=...        # 楽天ブックス検索プロキシ
 
 GET    /api/series/{id}/cover/?volume=N # VolumeCover 取得（無ければ楽天遅延取得）
-PUT    /api/series/{id}/cover/          # 表紙の手動URL設定 / 画像アップロード
+PUT    /api/series/{id}/cover/          # 表紙の手動URL設定
 PUT    /api/series/{id}/availability/   # body:{shop_id, status} status=unknown はレコード削除
 
 GET    /api/cart/
@@ -273,11 +273,11 @@ Rentalist/
 
 1. **Backend** — Django初期化、モデル6種、JWT認証、招待トークン、Series/Cart/History/Shop/Availability CRUD API
 2. **Frontend** — Vite+React+Tailwind、ログイン／サインアップ、ホーム、カート→確定、履歴
-3. **検索・表紙** — 楽天API連携、シリーズ追加フロー、VolumeCover 遅延取得、手動URL/R2アップロード
+3. **検索・表紙** — 楽天API連携、シリーズ追加フロー、VolumeCover 遅延取得、手動URL
 4. **付随機能** — Wishlist、お気に入り度ソート、履歴手動追加、削除の強警告、シリーズ詳細・編集、完結画面、ショップ管理・絞り込み、設定画面
-5. **デプロイ** — Heroku（Postgres、env vars）、Cloudflare Pages、R2バケット、CORS設定、招待リンクで家族アカウント発行
+5. **デプロイ** — Heroku（Postgres、env vars）、Cloudflare Pages、CORS設定、招待リンクで家族アカウント発行
 
-ローカル開発は楽天APIキーがあれば全機能を実装可能。キー未取得の間は楽天連携部分をモックで進行可。R2 もローカルは Django のローカルファイルストレージで代替し、デプロイ時に R2 へ切替。
+ローカル開発は楽天APIキーがあれば全機能を実装可能。キー未取得の間は楽天連携部分をモックで進行可。
 
 ---
 
