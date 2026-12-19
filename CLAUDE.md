@@ -5,7 +5,7 @@
 詳細な知識は knowledge wiki の `wiki/projects/rentalist.md` に累積している。
 
 <!-- BEGIN claude-knowledge (distill 自動管理 / この外側は温存) -->
-## 既知の決定・ハマり所（自動蒸留 / 2026-12-13 更新）
+## 既知の決定・ハマり所（自動蒸留 / 2026-12-17 更新）
 
 - **URL・認証（2026-12-12 棚卸し）**: Web 本番 `https://rentalist.annndddddooooooo.workers.dev` / staging `https://rentalist-staging.annndddddooooooo.workers.dev`。ログインはユーザー名＋パスワード、登録は招待リンクのみ。API は JWT（読み取り専用キーは無い）。
 - **依存更新・Dependabot（2026-12-13）**: 12/13 に Django 5.2.20 / DRF 3.18.2 / Pillow 13 ほかを本番反映済み（アラート 236 → 6、残りは mobile の decode-uri-component・glob・css-what で据え置き）。更新版は「全アラート解消版」を照合して選ぶ（5.2.17 は不足だった）。Dependabot は main 基準なので develop マージでは閉じない。**PR #20（expo-router for SDK 58）はマージ禁止**、SDK 58 移行時に対応。残アラート 6 件は SDK 57 では直せない（css-what は react-native-svg が修正版未対応で実影響なし、glob は jest 内部のみ）。PR #15〜#17 は閉じ済み。
@@ -15,6 +15,7 @@
 - **本番 API の Dokku デプロイ（`git push dokku main`）は Claude からは権限拒否される**: ユーザーが手元で実行する。本番に何が出ているかは `ssh dokku@167.172.65.18 config:get rentalist-api GIT_REV` で確認できる（2026-11-12 時点で main の 420fb2b、10/31 のクエリ削減も反映済み）。
 - **外部の読書記録の取り込みは `import_reading_log`（2026-11-11 Readee 移行で追加）**: デフォルト dry-run、`--commit` で反映、`--covers` で 1 巻と次巻の表紙取得。`dokku run` はコンテナに標準入力を渡さないので入力 JSON は `--payload "$(gzip -9c x.json | base64 | tr -d '\n')"` で渡す。既存シリーズとは正規化タイトル＋別名の完全一致のみで照合し、似た名前は警告だけ出すので dry-run の「似た既存シリーズ」「一致しなかった既存シリーズ」を見て別名を足す。変換スクリプトは `../readee-rescue/to_rentalist.py`。本番実行はユーザー手元（`../readee-rescue/run_import.sh backup` → dry-run → `commit`）で、Readee に無い既存巻の日付には触れない・Readee の抜け巻は直後の巻の日付で補完する方針（2026-11-11、本番実行は未完了の可能性あり）。
 - **古い（絶版）ISBN は楽天ブックスの ISBN 検索でも 0 件、openBD も書影なし、NDL サムネイルは VPS から 403**（2026-11-11 確認）。旧版の 1 巻表紙はアプリから手動で設定する。
+- **iOS の再配布は `cd mobile && eas build --platform ios --profile production --auto-submit` だけ（2026-10-22）**: ビルド後の TestFlight グループ追加・審査提出はワークフローが自動で行うので手作業は案内しない。TestFlight ビルドは 90 日で失効する。App Store Connect のアプリ名は「Rentalist ha」（「Rentalist」が使用済みのため）。eas-cli から submit の成否は見えないので submissions の URL か App Store Connect で確認する。
 - **ローカル 5173/8000 は別アプリ（Cardfolio）が使うことがある**: 触らず別ポートで Rentalist を起動して Playwright 検証する。
 
 - **シリーズ検索・表紙取得は楽天ブックス＋楽天 Kobo の併用（2026-10-30 本番反映）**: 紙の書籍検索は `title` 部分一致でひらがな・カタカナ読み・表記ゆれに弱く（表記ゆれ42クエリで 18/42）、**Kobo 検索は 42/42**。Kobo は `seriesName` が本物のシリーズ名・`authorKana`・表紙あり（ISBN なし、出版社は電子配信元のことがある → 候補に「電子版」ラベル）。候補はシリーズ単位に集約し、両方にある作品は紙の出版社を優先。楽天は1秒間隔でも 429 を返すことがあり1回だけ再試行する。Google Books（キー必須）・NDL（タイムアウト多発）は見送り済みなので再調査しない。英語タイトル作品をカタカナで検索すると関連本が上に来る（例「ワンピース」）のは既知の未対応事項。
@@ -44,4 +45,5 @@
 - **実機確認は EAS Build → TestFlight**: Expo Go は SDK 57 未対応。`eas build --platform ios --profile production`。owner `anndddoooo` / bundle ID `com.ando.Rentalist`。`app.config.ts` に `usesNonExemptEncryption: false` 設定済み（無いとビルド毎にプロンプト）。
 - **デザインは Claude Design「1a Refined」**: ライト `#f6f5f9`/`#fff`/`#1e1b2e`/`#5b21b6`、ダーク `#161226`/`#221c38`/`#f1eefb`/`#8b5cf6`。Tailwind セマンティックトークン経由でライト/ダーク切替。**UI リスタイル時はロジック（ハンドラ・データフェッチ・ルーティング）を変更しない**。
 - **Playwright での API 認証**: `RefreshToken.for_user(user)` でトークン生成 → `page.evaluate()` で localStorage に注入（パスワード不要）。CORS は `localhost` 限定のため `127.0.0.1` 不可。
+- **DB バックアップ（`backup_db` → R2 `rentalist-backups/db-backups/`、30 世代）は毎日 03:15 JST に VPS の cron で稼働中、復元も検証済み（2026-11-12）**: R2 の API トークンは VPS の IP 限定で、Mac から `aws s3 cp` 等は `AccessDenied`（迂回しない）。復元用ダンプは Cloudflare ダッシュボードから手動ダウンロードし、使い捨て PostgreSQL に gunzip → `migrate` → `loaddata` で戻して件数を照合する（手順は DEPLOY.md 7-4）。普段の `db.sqlite3` と `.env` の DB には触れず、終わったらダンプを削除する。
 <!-- END claude-knowledge -->
